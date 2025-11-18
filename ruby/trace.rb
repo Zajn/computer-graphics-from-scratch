@@ -5,25 +5,19 @@ require 'matrix'
 
 CANVAS_WIDTH = 600
 CANVAS_HEIGHT = 600
+VIEWPORT_SIZE = 1 # 1 in "real world" units
+PROJECTION_PLANE_Z = 1
+WHITE = [255, 255, 255, 255]
 
-def put_pixel(x, y, color)
-  @renderer.draw_color = color
-  @renderer.draw_point(x, y)
+class Sphere
+  attr_reader :center, :radius, :color
+
+  def initialize(center:, radius:, color:)
+    @center = center
+    @radius = radius
+    @color = color
+  end
 end
-
-def canvas_to_viewport(x, y)
-  x * viewport_width
-end
-
-origin = Vector[0, 0, 0]
-
-# (-CANVAS_WIDTH / 2).upto(CANVAS_WIDTH / 2) do |x|
-#   (-CANVAS_HEIGHT / 2).upto(CANVAS_HEIGHT / 2) do |y|
-#     big_d = canvas_to_view_port(x, y)
-#     color = trace_ray(origin, big_d, 1, Float::INFINITY)
-#     put_pixel(x, y, color)
-#   end
-# end
 
 class Scene
   def initialize
@@ -39,9 +33,19 @@ class Scene
     )
 
     @renderer = @window.create_renderer(-1, SDL2::Renderer::Flags::ACCELERATED)
+    @spheres = [
+      Sphere.new(center: Vector[0, -1, 3], radius: 1, color: [255, 0, 0, 255]),
+      Sphere.new(center: Vector[2, 0, 4], radius: 1, color: [0, 0, 255, 255]),
+      Sphere.new(center: Vector[-2, 0, 4], radius: 1, color: [0, 255, 0, 255]),
+    ]
   end
 
   def put_pixel(x, y, color)
+    x = CANVAS_WIDTH / 2 + x
+    y = CANVAS_HEIGHT / 2 - y - 1
+
+    return if x.negative? || y.negative? || x >= CANVAS_WIDTH || y >= CANVAS_HEIGHT
+
     @renderer.draw_color = color
     @renderer.draw_point(x, y)
   end
@@ -55,9 +59,74 @@ class Scene
 
     @renderer.present
   end
+
+  def canvas_to_viewport(x, y)
+    Vector[
+      (x * VIEWPORT_SIZE).fdiv(CANVAS_WIDTH),
+      (y * VIEWPORT_SIZE).fdiv(CANVAS_HEIGHT),
+      PROJECTION_PLANE_Z,
+    ]
+  end
+
+  def render
+    (-CANVAS_WIDTH / 2).upto(CANVAS_WIDTH / 2) do |x|
+      (-CANVAS_HEIGHT / 2).upto(CANVAS_HEIGHT / 2) do |y|
+        direction = canvas_to_viewport(x, y)
+        color = trace_ray(@origin, direction, 1, Float::INFINITY)
+        put_pixel(x, y, color)
+      end
+    end
+
+    @renderer.present
+  end
+
+  def trace_ray(origin, direction, t_min, t_max)
+    closest_t = Float::INFINITY
+    closest_sphere = nil
+
+    @spheres.each do |sphere|
+      t1, t2 = intersect_ray_sphere(origin, direction, sphere)
+      if t1.between?(t_min, t_max) && t1 < closest_t
+        closest_t = t1
+        closest_sphere = sphere
+      end
+
+      if t2.between?(t_min, t_max) && t2 < closest_t
+        closest_t = t2
+        closest_sphere = sphere
+      end
+    end
+
+    return WHITE if closest_sphere.nil?
+
+    closest_sphere.color
+  end
+
+  def intersect_ray_sphere(origin, direction, sphere)
+    radius = sphere.radius
+    co = origin - sphere.center
+
+    a = direction.dot(direction)
+    b = 2 * co.dot(direction)
+    c = co.dot(co) - radius * radius
+
+    discriminant = b * b - 4 * a * c
+
+    return [Float::INFINITY, Float::INFINITY] if discriminant.negative?
+
+    t1 = (-b + Math.sqrt(discriminant)) / (2 * a)
+    t2 = (-b - Math.sqrt(discriminant)) / (2 * a)
+
+    [t1, t2]
+  end
 end
 
-Scene.new.test_render
+starting = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+Scene.new.render
+ending = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+
+puts(format('Rendering complete in %f seconds', ending - starting))
+
 loop do
   while (ev = SDL2::Event.poll)
     exit if ev.is_a?(SDL2::Event::KeyDown) && ev.scancode == SDL2::Key::Scan::ESCAPE
