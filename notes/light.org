@@ -1,0 +1,11 @@
+* Light
+
+** Types of lights
+*** Point lights (Omnidirectional)
+*** Directional lights
+*** Ambient lights
+
+** Defintions
+- Diffuse reflection :: when a ray is scattered back into a scene equally in every direction
+- Normal vector :: A vector perpendicular to the surface at a point P; also a unit vector, meaning a
+  length of 1
