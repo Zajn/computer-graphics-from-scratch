@@ -1,8 +1,12 @@
 # frozen_string_literal: true
 
+require 'debug'
 require 'sdl2'
 require 'matrix'
 require_relative 'color'
+require_relative 'light/ambient'
+require_relative 'light/point'
+require_relative 'light/directional'
 
 CANVAS_WIDTH = 600
 CANVAS_HEIGHT = 600
@@ -37,6 +41,12 @@ class Scene
       Sphere.new(center: Vector[0, -1, 3], radius: 1, color: Color::RED),
       Sphere.new(center: Vector[2, 0, 4], radius: 1, color: Color::BLUE),
       Sphere.new(center: Vector[-2, 0, 4], radius: 1, color: Color::GREEN),
+    ]
+
+    @lights = [
+      Light::Ambient.new(0.2),
+      Light::Point.new(0.6, Vector[2, 1, 0]),
+      Light::Directional.new(0.2, Vector[1, 4, 4]),
     ]
   end
 
@@ -99,7 +109,16 @@ class Scene
 
     return Color::WHITE if closest_sphere.nil?
 
-    closest_sphere.color
+    # Compute lighting
+    point = origin + closest_t * direction
+    normal = point - closest_sphere.center
+    normal /= normal.magnitude
+
+    lighting_intensity = compute_lighting(point, normal)
+    color = closest_sphere.color.map { |channel| channel * lighting_intensity }
+    # TODO: figure out a better way to do this
+    color[-1] = 255
+    color
   end
 
   def intersect_ray_sphere(origin, direction, sphere)
@@ -118,6 +137,30 @@ class Scene
     t2 = (-b - Math.sqrt(discriminant)) / (2 * a)
 
     [t1, t2]
+  end
+
+  def compute_lighting(point, normal)
+    intensity = 0.0
+    big_l = nil
+
+    @lights.each do |light|
+      if light.is_a?(Light::Ambient)
+        intensity += light.intensity
+      else
+        big_l = if light.is_a?(Light::Point)
+                  light.position - point
+                else
+                  light.direction
+                end
+
+        n_dot_l = normal.dot(big_l)
+        if n_dot_l.positive?
+          intensity += light.intensity * n_dot_l / normal.magnitude * big_l.magnitude
+        end
+      end
+    end
+
+    intensity
   end
 end
 
