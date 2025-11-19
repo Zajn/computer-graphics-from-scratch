@@ -2,12 +2,12 @@
 
 require 'sdl2'
 require 'matrix'
+require_relative 'color'
 
 CANVAS_WIDTH = 600
 CANVAS_HEIGHT = 600
 VIEWPORT_SIZE = 1 # 1 in "real world" units
 PROJECTION_PLANE_Z = 1
-WHITE = [255, 255, 255, 255]
 
 class Sphere
   attr_reader :center, :radius, :color
@@ -34,9 +34,9 @@ class Scene
 
     @renderer = @window.create_renderer(-1, SDL2::Renderer::Flags::ACCELERATED)
     @spheres = [
-      Sphere.new(center: Vector[0, -1, 3], radius: 1, color: [255, 0, 0, 255]),
-      Sphere.new(center: Vector[2, 0, 4], radius: 1, color: [0, 0, 255, 255]),
-      Sphere.new(center: Vector[-2, 0, 4], radius: 1, color: [0, 255, 0, 255]),
+      Sphere.new(center: Vector[0, -1, 3], radius: 1, color: Color::RED),
+      Sphere.new(center: Vector[2, 0, 4], radius: 1, color: Color::BLUE),
+      Sphere.new(center: Vector[-2, 0, 4], radius: 1, color: Color::GREEN),
     ]
   end
 
@@ -97,7 +97,7 @@ class Scene
       end
     end
 
-    return WHITE if closest_sphere.nil?
+    return Color::WHITE if closest_sphere.nil?
 
     closest_sphere.color
   end
